@@ -1,0 +1,37 @@
+{
+  "version": "4",
+  "groupKey": "{}:{alertname=\"KubePodCrashLooping\"}",
+  "status": "firing",
+  "receiver": "incident-agent",
+  "groupLabels": {"alertname": "KubePodCrashLooping"},
+  "commonLabels": {"alertname": "KubePodCrashLooping", "severity": "warning"},
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "KubePodCrashLooping",
+        "namespace": "default",
+        "pod": "checkout-api-7c9d5f8b6-x2k4p",
+        "severity": "warning"
+      },
+      "annotations": {
+        "summary": "Pod checkout-api is restarting repeatedly",
+        "description": "Pod default/checkout-api has restarted 7 times in the last 10 minutes."
+      },
+      "startsAt": "2025-12-01T10:00:00Z",
+      "endsAt": "0001-01-01T00:00:00Z"
+    },
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "KubePodNotReady",
+        "namespace": "default",
+        "pod": "orders-api-abc",
+        "severity": "warning"
+      },
+      "annotations": {"summary": "This one is resolved and should be ignored"},
+      "startsAt": "2025-12-01T09:00:00Z",
+      "endsAt": "2025-12-01T09:30:00Z"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# Apply these to a live cluster to reproduce the failure modes the agent
+# diagnoses, so you can demo end-to-end (induce -> alert -> agent diagnoses).
+# All run in `default`, which is the namespace the agent's RBAC allows.
+---
+# 1) OOMKilled: allocates memory in a loop against a tight limit.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: oom-demo, namespace: default}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: oom-demo}}
+  template:
+    metadata: {labels: {app: oom-demo}}
+    spec:
+      containers:
+        - name: app
+          image: polinux/stress
+          command: ["stress"]
+          args: ["--vm", "1", "--vm-bytes", "512M", "--vm-hang", "0"]
+          resources:
+            limits: {memory: "128Mi"}     # far below what stress requests -> OOMKilled
+---
+# 2) CrashLoopBackOff: exits non-zero immediately.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: crashloop-demo, namespace: default}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: crashloop-demo}}
+  template:
+    metadata: {labels: {app: crashloop-demo}}
+    spec:
+      containers:
+        - name: app
+          image: busybox
+          command: ["sh", "-c", "echo 'FATAL: required env MISSING_KEY is empty'; exit 1"]
+---
+# 3) ImagePullBackOff: references a tag that does not exist.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: imagepull-demo, namespace: default}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: imagepull-demo}}
+  template:
+    metadata: {labels: {app: imagepull-demo}}
+    spec:
+      containers:
+        - name: app
+          image: busybox:this-tag-does-not-exist-9p9p9

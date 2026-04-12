@@ -1,0 +1,11 @@
+anthropic>=0.40
+mcp>=1.2
+chromadb>=0.5
+kubernetes>=29.0
+requests>=2.31
+
+# Serving layer (Alertmanager webhook receiver + Prometheus self-metrics).
+# Only needed to run `python -m incident_agent.webhook`; the CLI does not use these.
+fastapi>=0.110
+uvicorn>=0.29
+prometheus-client>=0.20

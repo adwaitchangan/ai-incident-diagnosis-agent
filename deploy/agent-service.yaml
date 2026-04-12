@@ -1,0 +1,39 @@
+# Exposes the agent's webhook + metrics port inside the cluster, and tells the
+# Prometheus Operator (kube-prometheus-stack) to scrape /metrics. The agent thus
+# feeds the same Prometheus it queries for evidence, which is what lets the
+# Grafana dashboard in grafana/ show diagnosis latency, cost, and grounding.
+apiVersion: v1
+kind: Service
+metadata:
+  name: incident-agent
+  namespace: incident-agent
+  labels:
+    app: incident-agent
+spec:
+  selector:
+    app: incident-agent
+  ports:
+    - name: http          # webhook (/webhook, /healthz) and metrics (/metrics)
+      port: 8080
+      targetPort: http
+---
+# Requires the Prometheus Operator CRDs (installed by kube-prometheus-stack).
+# If you are not running the operator, scrape http://incident-agent:8080/metrics
+# with a plain scrape_config instead.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: incident-agent
+  namespace: incident-agent
+  labels:
+    # kube-prometheus-stack selects ServiceMonitors with this release label by
+    # default; adjust to match your Helm release name if different.
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: incident-agent
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

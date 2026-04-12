@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incident-agent"
+version = "0.1.0"
+description = "AI agent that diagnoses Kubernetes incidents via Prometheus, logs, and RAG runbooks, driven by Claude through MCP."
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.40",          # Claude Messages API + tool use
+    "mcp>=1.2",                 # Model Context Protocol server (FastMCP) + client
+    "chromadb>=0.5",            # vector store for runbook RAG
+    "kubernetes>=29.0",         # pod/log/event access in live mode
+    "requests>=2.31",           # Prometheus HTTP API in live mode
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+# The event-driven serving layer (Alertmanager webhook + self-metrics). Kept
+# optional so the core agent has no web-framework dependency.
+serve = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "prometheus-client>=0.20",
+]
+
+[project.scripts]
+incident-agent = "incident_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

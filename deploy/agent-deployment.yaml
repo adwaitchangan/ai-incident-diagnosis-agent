@@ -1,0 +1,76 @@
+# The agent + its MCP server run in the same pod. The MCP server is launched by
+# the agent as a stdio subprocess (see agent.py), so no extra container or port
+# is needed for the MCP boundary. Prometheus/ChromaDB are reached over the
+# cluster network.
+#
+# Create the API key secret first:
+#   kubectl -n incident-agent create secret generic anthropic \
+#     --from-literal=api-key=$ANTHROPIC_API_KEY
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-agent
+  namespace: incident-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: incident-agent}
+  template:
+    metadata:
+      labels: {app: incident-agent}
+    spec:
+      serviceAccountName: incident-agent      # read-only RBAC from rbac.yaml
+      containers:
+        - name: agent
+          image: ghcr.io/ashrane111/incident-agent:latest
+          # Long-lived event-driven server: Alertmanager POSTs alerts to :8080
+          # /webhook, the agent diagnoses and posts to Slack, and /metrics is
+          # scraped by Prometheus (see agent-service.yaml ServiceMonitor). For an
+          # ad-hoc demo you can still exec in and run `python -m incident_agent "<alert>"`.
+          command: ["python", "-m", "incident_agent.webhook"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MOCK_MODE
+              value: "false"
+            - name: IN_CLUSTER
+              value: "true"
+            - name: TARGET_NAMESPACE
+              value: "default"
+            - name: PROMETHEUS_URL
+              value: "http://prometheus-kube-prometheus-prometheus.monitoring.svc:9090"
+            - name: CHROMA_PATH
+              value: "/data/.chroma"
+            - name: MODEL
+              value: "claude-sonnet-5"
+            - name: SERVE_PORT
+              value: "8080"
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anthropic
+                  key: api-key
+            # Optional: create with
+            #   kubectl -n incident-agent create secret generic slack \
+            #     --from-literal=webhook-url=$SLACK_WEBHOOK_URL
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: slack
+                  key: webhook-url
+                  optional: true
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          volumeMounts:
+            - name: chroma
+              mountPath: /data/.chroma
+      volumes:
+        - name: chroma
+          emptyDir: {}

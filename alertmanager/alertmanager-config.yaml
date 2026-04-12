@@ -1,0 +1,26 @@
+# Example Alertmanager configuration that routes firing alerts to the agent's
+# webhook receiver. With kube-prometheus-stack you supply this via the
+# `alertmanager.config` values key (or an AlertmanagerConfig CR). The point to
+# understand: Alertmanager, not the agent, owns alert routing and de-duplication;
+# the agent is just one more receiver.
+route:
+  receiver: default
+  group_by: ["alertname", "namespace", "pod"]
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 3h
+  routes:
+    # Send the Kubernetes workload alerts we have runbooks for to the agent.
+    - receiver: incident-agent
+      matchers:
+        - severity =~ "warning|critical"
+      continue: true          # let other receivers (e.g. PagerDuty) also fire
+
+receivers:
+  - name: default
+
+  - name: incident-agent
+    webhook_configs:
+      # In-cluster address of the Service in deploy/agent-service.yaml.
+      - url: "http://incident-agent.incident-agent.svc:8080/webhook"
+        send_resolved: false   # the agent skips resolved alerts anyway

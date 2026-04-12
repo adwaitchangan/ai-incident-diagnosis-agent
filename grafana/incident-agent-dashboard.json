@@ -1,0 +1,108 @@
+{
+  "__comment": "Import via Grafana > Dashboards > Import. Assumes a Prometheus datasource scraping the agent's /metrics (see deploy/agent-service.yaml). Panels visualize the agent observing itself: latency, cost, throughput, and grounding health.",
+  "title": "AI Incident Diagnosis Agent",
+  "uid": "incident-agent",
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Diagnosis latency (p50 / p95)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(incident_diagnosis_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(incident_diagnosis_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Grounded rate (last 1h)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 6, "x": 12, "y": 0},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}},
+      "targets": [
+        {
+          "expr": "sum(increase(incident_diagnoses_total{grounded=\"true\"}[1h])) / clamp_min(sum(increase(incident_diagnoses_total[1h])), 1)",
+          "legendFormat": "grounded"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Estimated spend (total)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0},
+      "fieldConfig": {"defaults": {"unit": "currencyUSD"}},
+      "targets": [{"expr": "incident_diagnosis_cost_usd_total", "legendFormat": "USD"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Diagnoses per minute by scenario",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {
+          "expr": "sum(rate(incident_diagnoses_total[5m])) by (scenario) * 60",
+          "legendFormat": "{{scenario}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool calls per minute by tool",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {
+          "expr": "sum(rate(incident_tool_calls_total[5m])) by (tool) * 60",
+          "legendFormat": "{{tool}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens per minute (input / output)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [
+        {
+          "expr": "sum(rate(incident_diagnosis_tokens_total[5m])) by (direction) * 60",
+          "legendFormat": "{{direction}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "In-flight diagnoses and grounding failures",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {"expr": "incident_diagnoses_in_flight", "legendFormat": "in-flight"},
+        {
+          "expr": "sum(increase(incident_grounding_failures_total[1h]))",
+          "legendFormat": "grounding failures (1h)"
+        }
+      ]
+    }
+  ]
+}

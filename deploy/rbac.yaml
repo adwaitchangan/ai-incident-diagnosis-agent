@@ -1,0 +1,33 @@
+# Least-privilege RBAC: the agent can only READ pods, pod logs, and events, and
+# only in the target namespace. It has no write/exec/delete verbs anywhere, so a
+# prompt-injected or misbehaving agent cannot mutate the cluster. This scoping is
+# a deliberate safety property and a good thing to be able to point to in review.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: incident-agent
+  namespace: incident-agent
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: incident-agent-readonly
+  namespace: default            # the namespace the agent investigates (TARGET_NAMESPACE)
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: incident-agent-readonly
+  namespace: default
+subjects:
+  - kind: ServiceAccount
+    name: incident-agent
+    namespace: incident-agent
+roleRef:
+  kind: Role
+  name: incident-agent-readonly
+  apiGroup: rbac.authorization.k8s.io
